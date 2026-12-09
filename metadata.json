@@ -1,0 +1,6 @@
+{
+  "name": "A Special Birthday Surprise",
+  "description": "An interactive pastel birthday celebration website with a welcome gift reveal, typing birthday message, 3D candle-blowing cake, photo memories gallery, music player, and fireworks finale.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

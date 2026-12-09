@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "BirthdaySurprise": {
+      "title": "BirthdaySurprise",
+      "description": "A personalized online birthday surprise page created for a recipient and accessible via a unique shareable ID.",
+      "type": "object",
+      "properties": {
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Name of the birthday person"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Name of the person sending the surprise"
+        },
+        "birthdayMessage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Personalized birthday message shown with typing animation"
+        },
+        "specialGiftMessage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Extra heartfelt note revealed inside the special gift box"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["pastel-dream", "lavender-glow", "champagne-rose", "starlight-velvet"],
+          "description": "Selected visual birthday theme"
+        },
+        "backgroundColor": {
+          "type": "string",
+          "enum": ["blush-pink", "soft-lavender", "champagne-gold", "royal-plum"],
+          "description": "Selected primary background gradient tone"
+        },
+        "photoCount": {
+          "type": "integer",
+          "description": "Number of uploaded photo media items (0 to 6)"
+        },
+        "hasCustomAudio": {
+          "type": "boolean",
+          "description": "Whether custom uploaded music is attached"
+        },
+        "audioName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Original filename of optional custom audio"
+        },
+        "audioMimeType": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Validated audio MIME type"
+        },
+        "audioChunkCount": {
+          "type": "integer",
+          "description": "Number of audio chunk records (0 to 6)"
+        },
+        "creatorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional verified Google UID of the creator"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": [
+        "recipientName",
+        "senderName",
+        "birthdayMessage",
+        "specialGiftMessage",
+        "theme",
+        "backgroundColor",
+        "photoCount",
+        "hasCustomAudio",
+        "audioName",
+        "audioMimeType",
+        "audioChunkCount",
+        "createdAt"
+      ]
+    },
+    "SurpriseMedia": {
+      "title": "SurpriseMedia",
+      "description": "Validated photo or audio chunk belonging to a BirthdaySurprise document.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["photo", "audio"],
+          "description": "Media type"
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display or chunk sequence order (0 to 20)"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Caption or label for the media item"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 550000,
+          "description": "Compressed image data URL or chunked audio data segment"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["kind", "order", "caption", "dataUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/surprises/{surpriseId}": {
+      "schema": { "$ref": "#/entities/BirthdaySurprise" },
+      "description": "Publicly fetchable by exact unique surpriseId; listable only by authenticated creator."
+    },
+    "/surprises/{surpriseId}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/SurpriseMedia" },
+      "description": "Validated photos and optional audio chunks attached atomically to a surprise."
+    }
+  }
+}

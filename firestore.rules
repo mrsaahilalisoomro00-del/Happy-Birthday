@@ -1,0 +1,172 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSurpriseId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidTheme(theme) {
+      return theme in ['pastel-dream', 'lavender-glow', 'champagne-rose', 'starlight-velvet'];
+    }
+
+    function isValidBackgroundColor(bg) {
+      return bg in ['blush-pink', 'soft-lavender', 'champagne-gold', 'royal-plum'];
+    }
+
+    function isValidCreatorUid(uid) {
+      return uid == null || (isVerifiedUser() && uid is string && uid == request.auth.uid && uid.size() <= 128);
+    }
+
+    function isValidBirthdaySurprise(data) {
+      return data.keys().hasAll([
+        'recipientName',
+        'senderName',
+        'birthdayMessage',
+        'specialGiftMessage',
+        'theme',
+        'backgroundColor',
+        'photoCount',
+        'hasCustomAudio',
+        'audioName',
+        'audioMimeType',
+        'audioChunkCount',
+        'creatorUid',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'recipientName',
+        'senderName',
+        'birthdayMessage',
+        'specialGiftMessage',
+        'theme',
+        'backgroundColor',
+        'photoCount',
+        'hasCustomAudio',
+        'audioName',
+        'audioMimeType',
+        'audioChunkCount',
+        'creatorUid',
+        'createdAt'
+      ])
+      && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 60
+      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+      && data.birthdayMessage is string && data.birthdayMessage.size() >= 1 && data.birthdayMessage.size() <= 2000
+      && data.specialGiftMessage is string && data.specialGiftMessage.size() >= 1 && data.specialGiftMessage.size() <= 1000
+      && data.theme is string && isValidTheme(data.theme)
+      && data.backgroundColor is string && isValidBackgroundColor(data.backgroundColor)
+      && data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 6
+      && data.hasCustomAudio is bool
+      && data.audioName is string && data.audioName.size() <= 120
+      && data.audioMimeType is string && data.audioMimeType.size() <= 64
+      && data.audioChunkCount is int && data.audioChunkCount >= 0 && data.audioChunkCount <= 6
+      && isValidCreatorUid(data.creatorUid)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidSurpriseMedia(data) {
+      return data.keys().hasAll(['kind', 'order', 'caption', 'dataUrl', 'createdAt'])
+      && data.keys().hasOnly(['kind', 'order', 'caption', 'dataUrl', 'createdAt'])
+      && data.kind is string && data.kind in ['photo', 'audio']
+      && data.order is int && data.order >= 0 && data.order <= 20
+      && data.caption is string && data.caption.size() <= 140
+      && data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 550000
+      && data.createdAt is timestamp;
+    }
+
+    function isSurpriseOwner(surpriseId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/surprises/$(surpriseId))
+        && get(/databases/$(database)/documents/surprises/$(surpriseId)).data.creatorUid == request.auth.uid;
+    }
+
+    match /surprises/{surpriseId} {
+      // Recipients can view a single surprise by exact unguessable ID without signing in
+      allow get: if isValidSurpriseId(surpriseId);
+
+      // Listing surprises is strictly scoped to the verified creator's own records
+      allow list: if isVerifiedUser() && resource.data.creatorUid == request.auth.uid;
+
+      // Anyone can create a new surprise with strict schema & timestamp validation
+      allow create: if isValidSurpriseId(surpriseId)
+        && isValidBirthdaySurprise(incoming())
+        && incoming().createdAt == request.time;
+
+      // Only the verified creator who owns the surprise can update editable content
+      allow update: if isValidSurpriseId(surpriseId)
+        && isVerifiedUser()
+        && existing().creatorUid != null
+        && existing().creatorUid == request.auth.uid
+        && isValidBirthdaySurprise(incoming())
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'recipientName',
+          'senderName',
+          'birthdayMessage',
+          'specialGiftMessage',
+          'theme',
+          'backgroundColor'
+        ]);
+
+      allow delete: if isValidSurpriseId(surpriseId)
+        && isVerifiedUser()
+        && existing().creatorUid != null
+        && existing().creatorUid == request.auth.uid;
+
+      match /media/{mediaId} {
+        allow get: if isValidSurpriseId(surpriseId)
+          && isValidId(mediaId)
+          && exists(/databases/$(database)/documents/surprises/$(surpriseId));
+
+        allow list: if isValidSurpriseId(surpriseId)
+          && exists(/databases/$(database)/documents/surprises/$(surpriseId));
+
+        // Media can only be attached atomically during surprise creation or by the verified owner
+        allow create: if isValidSurpriseId(surpriseId)
+          && isValidId(mediaId)
+          && isValidSurpriseMedia(incoming())
+          && incoming().createdAt == request.time
+          && (
+            (
+              existsAfter(/databases/$(database)/documents/surprises/$(surpriseId))
+              && getAfter(/databases/$(database)/documents/surprises/$(surpriseId)).data.createdAt == request.time
+            )
+            || isSurpriseOwner(surpriseId)
+          );
+
+        allow update: if false;
+
+        allow delete: if isValidSurpriseId(surpriseId)
+          && isValidId(mediaId)
+          && isSurpriseOwner(surpriseId);
+      }
+    }
+  }
+}
