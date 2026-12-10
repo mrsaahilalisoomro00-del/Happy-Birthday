@@ -113,14 +113,15 @@ export async function createBirthdaySurprise(
 export async function fetchBirthdaySurpriseById(
   surpriseId: string
 ): Promise<FullBirthdaySurprise | null> {
-  if (!/^[a-zA-Z0-9_-]{10,64}$/.test(surpriseId)) {
+  const cleanId = decodeURIComponent(surpriseId).trim();
+  if (!/^[a-zA-Z0-9_-]{10,64}$/.test(cleanId)) {
     return null;
   }
 
-  const surprisePath = `surprises/${surpriseId}`;
+  const surprisePath = `surprises/${cleanId}`;
   let snap;
   try {
-    snap = await getDoc(doc(db, 'surprises', surpriseId));
+    snap = await getDoc(doc(db, 'surprises', cleanId));
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, surprisePath);
   }
@@ -134,10 +135,10 @@ export async function fetchBirthdaySurpriseById(
   const audioParts: { order: number; chunk: string }[] = [];
 
   if (data.photoCount > 0 || data.hasCustomAudio) {
-    const mediaPath = `surprises/${surpriseId}/media`;
+    const mediaPath = `surprises/${cleanId}/media`;
     try {
       const mediaQuery = query(
-        collection(db, 'surprises', surpriseId, 'media'),
+        collection(db, 'surprises', cleanId, 'media'),
         orderBy('order', 'asc'),
         limit(20)
       );

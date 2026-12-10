@@ -23,6 +23,8 @@ export function RecipientSurprisePage() {
 
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [surprise, setSurprise] = useState<FullBirthdaySurprise | null>(null);
   const [hasOpened, setHasOpened] = useState(false);
   const [isPlayingMusic, setIsPlayingMusic] = useState(false);
@@ -36,6 +38,7 @@ export function RecipientSurprisePage() {
     let active = true;
     setLoading(true);
     setNotFound(false);
+    setLoadError(false);
 
     if (!id) {
       setNotFound(true);
@@ -50,13 +53,14 @@ export function RecipientSurprisePage() {
           setNotFound(true);
         } else {
           setSurprise(result);
+          document.title = `Happy Birthday, ${result.recipientName}!`;
           if (result.audioDataUrl) {
             musicEngine.setCustomTrack(result.audioDataUrl);
           }
         }
       })
       .catch(() => {
-        if (active) setNotFound(true);
+        if (active) setLoadError(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -65,7 +69,7 @@ export function RecipientSurprisePage() {
     return () => {
       active = false;
     };
-  }, [id, musicEngine]);
+  }, [id, musicEngine, retryCount]);
 
   useEffect(() => {
     return () => {
@@ -87,6 +91,35 @@ export function RecipientSurprisePage() {
           <p className="font-display text-lg text-plum-950">
             Unwrapping your surprise...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center px-6"
+        style={{
+          background:
+            'linear-gradient(160deg, #fff8fb 0%, #f9effa 52%, #f3ecfc 100%)',
+        }}
+      >
+        <div className="glass-card rounded-3xl max-w-md w-full p-8 text-center">
+          <h1 className="font-display text-2xl font-semibold text-plum-950 mb-3">
+            Could Not Load Surprise
+          </h1>
+          <p className="text-sm text-plum-800/80 leading-relaxed mb-6">
+            There was a temporary connection issue loading this birthday page. Please try
+            again.
+          </p>
+          <button
+            type="button"
+            onClick={() => setRetryCount((c) => c + 1)}
+            className="px-6 py-2.5 rounded-full text-sm font-semibold text-white bg-plum-950 hover:bg-plum-800 transition-colors cursor-pointer"
+          >
+            Try Again
+          </button>
         </div>
       </div>
     );
